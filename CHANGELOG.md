@@ -2,7 +2,7 @@
 
 ## 0.1.2 — 2026-12-29
 
-- 成功的 Responses 回复向 Magpie 请求成员级两轮 hold；保持 `stays=turn` 的跨站轮换，不把整段会话钉死在 Pirten
+- 成功的 Responses 回复向 Magpie 请求一次额外用户轮次的成员级 hold，满足 Pirten 两轮要求；保持 `stays=turn` 的跨站轮换，不把整段会话钉死在 Pirten
 
 ## 0.1.1 — 2026-12-28
 

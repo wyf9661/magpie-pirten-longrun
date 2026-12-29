@@ -108,7 +108,7 @@ test("请求发往正确 Responses 地址、使用最新 key 与 Codex UA，并�
       },
     })
     assert.equal(response.status, 200)
-    assert.equal(response.headers.get("x-magpie-turn-hold"), "2")
+    assert.equal(response.headers.get("x-magpie-turn-hold"), "1")
     assert.equal(seen.length, 1)
     assert.equal(seen[0].url, BASE + "/responses")
     assert.equal(seen[0].headers.get("authorization"), "Bearer sk-pirten-test-secret")
