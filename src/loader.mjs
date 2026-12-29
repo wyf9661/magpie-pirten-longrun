@@ -112,6 +112,14 @@ function rebuildResponse(response, headers) {
   return wrapped
 }
 
+function stripTurnHoldHeader(response) {
+  if (!response) return response
+  const headers = new Headers(response.headers)
+  if (!headers.has("x-magpie-turn-hold")) return response
+  headers.delete("x-magpie-turn-hold")
+  return rebuildResponse(response, headers)
+}
+
 function finalizeTurnHold(response, turns) {
   if (!response) return response
   const headers = new Headers(response.headers)
@@ -198,13 +206,14 @@ export function createLoader({ store, options = {} } = {}) {
 
   async function directFetch(shape, apiKey) {
     try {
-      return await globalThis.fetch(shape.url, {
+      const response = await globalThis.fetch(shape.url, {
         method: shape.method,
         headers: cleanHeaders(shape.headers, apiKey),
         body: shape.body,
         redirect: "manual",
         signal: shape.signal,
       })
+      return stripTurnHoldHeader(response)
     } catch (error) {
       return transportFailure(error, shape.signal)
     }
