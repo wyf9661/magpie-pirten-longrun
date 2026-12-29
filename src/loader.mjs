@@ -100,6 +100,33 @@ function boundaryResponse(kind) {
   return errorResponse(BOUNDARY_MESSAGES[kind], 503, "upstream_unavailable")
 }
 
+function rebuildResponse(response, headers) {
+  const wrapped = new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+  for (const name of ["url", "redirected", "type"]) {
+    try { Object.defineProperty(wrapped, name, { value: response[name] }) } catch {}
+  }
+  return wrapped
+}
+
+function finalizeTurnHold(response, turns) {
+  if (!response) return response
+  const headers = new Headers(response.headers)
+  const contentType = (headers.get("content-type") ?? "").toLowerCase()
+  const eligible = Boolean(turns) && response.status >= 200 && response.status < 300
+    && response.status !== 204 && response.status !== 205 && response.status !== 206
+    && Boolean(response.body) && contentType.includes("text/event-stream")
+  const old = headers.get("x-magpie-turn-hold")
+  if (eligible) headers.set("x-magpie-turn-hold", String(turns))
+  else headers.delete("x-magpie-turn-hold")
+  const next = headers.get("x-magpie-turn-hold")
+  if (next === old) return response
+  return rebuildResponse(response, headers)
+}
+
 export function createLoader({ store, options = {} } = {}) {
   if (!store || typeof store.reserve !== "function") throw new Error("Pirten loader requires an alias store")
   const redactOptions = normalizeConfig(options)
@@ -243,12 +270,7 @@ export function createLoader({ store, options = {} } = {}) {
           ? { response, limit: null }
           : await probeNonStream(response)
 
-      if (!inspected.limit) {
-        if (inspected.response && response.ok) {
-          inspected.response.headers.set("x-magpie-turn-hold", String(turnHoldTurns))
-        }
-        return inspected.response
-      }
+      if (!inspected.limit) return finalizeTurnHold(inspected.response, turnHoldTurns)
       if (inspected.response?.body) await inspected.response.body.cancel().catch(() => {})
       const kind = inspected.limit
 

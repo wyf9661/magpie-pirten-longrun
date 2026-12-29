@@ -82,7 +82,9 @@ test("请求发往正确 Responses 地址、使用最新 key 与 Codex UA，并�
     const seen = []
     globalThis.fetch = async (url, init) => {
       seen.push({ url: String(url), headers: new Headers(init.headers), body: parseBody(init) })
-      return Response.json({ status: "completed", output: [] })
+      return new Response('data: {"type":"response.output_text.delta","delta":"ok"}\\n\\n', {
+        status: 200, headers: { "content-type": "text/event-stream" },
+      })
     }
     const root = "01a2b104-64ad-79f0-9f27-90d5a5fb1ec4"
     const installation = "90c12379-d93f-4173-8000-111111111111"
@@ -133,6 +135,16 @@ test("请求发往正确 Responses 地址、使用最新 key 与 Codex UA，并�
     const state = await readFile(join(dir, "sessions.json"), "utf8")
     assert.equal(state.includes("sk-pirten-test-secret"), false)
     assert.equal(state.includes(root), false)
+  })
+})
+
+test("非流式成功响应保持原样但不申请成员 hold", async () => {
+  await withPlugin(async ({ loader }) => {
+    globalThis.fetch = async () => Response.json({ status: "completed", output: [] })
+    const response = await send(loader, [{ role: "user", content: "hello" }], { "session-id": "non-stream" }, { stream: false })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get("x-magpie-turn-hold"), null)
+    assert.deepEqual(await response.json(), { status: "completed", output: [] })
   })
 })
 
@@ -377,12 +389,13 @@ test("非三类错误原样透传，跨源请求不发送 API key", async () => 
     const upstreamBody = JSON.stringify({ error: { code: "bad_request", message: "invalid arguments" } })
     globalThis.fetch = async () => {
       calls++
-      return new Response(upstreamBody, { status: 400, headers: { "content-type": "application/json", "x-request-id": "keep" } })
+      return new Response(upstreamBody, { status: 400, headers: { "content-type": "application/json", "x-request-id": "keep", "x-magpie-turn-hold": "8" } })
     }
     const response = await send(loader, [{ role: "user", content: "hi" }], { "session-id": "ordinary-error" })
     assert.equal(calls, 1)
     assert.equal(response.status, 400)
     assert.equal(response.headers.get("x-request-id"), "keep")
+    assert.equal(response.headers.get("x-magpie-turn-hold"), null)
     assert.equal(await response.text(), upstreamBody)
 
     const before = calls
