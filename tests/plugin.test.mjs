@@ -359,6 +359,24 @@ test("SSE 初始上限失败可零输出重试，已输出失败不重放", asyn
   })
 })
 
+test("非上限 SSE 失败与 incomplete 终态不申请成员 hold", async () => {
+  await withPlugin(async ({ loader }) => {
+    for (const terminal of [
+      event("response.failed", { response: { error: { message: "upstream exploded" } } }),
+      event("response.incomplete", { response: { output: [] } }),
+    ]) {
+      globalThis.fetch = async () => new Response(
+        event("response.created", { response: { output: [] } }) + terminal,
+        { status: 200, headers: { "content-type": "text/event-stream" } },
+      )
+      const response = await send(loader, conversation(2), { "session-id": `non-limit-${terminal.includes("incomplete")}` })
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get("x-magpie-turn-hold"), null)
+      await response.text()
+    }
+  })
+})
+
 test("成功 SSE 在首个输出事件后立即返回，不预读全文", async () => {
   await withPlugin(async ({ loader }) => {
     const encoder = new TextEncoder()

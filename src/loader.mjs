@@ -120,11 +120,11 @@ function stripTurnHoldHeader(response) {
   return rebuildResponse(response, headers)
 }
 
-function finalizeTurnHold(response, turns) {
+function finalizeTurnHold(response, turns, terminalFailure = false) {
   if (!response) return response
   const headers = new Headers(response.headers)
   const contentType = (headers.get("content-type") ?? "").toLowerCase()
-  const eligible = Boolean(turns) && response.status >= 200 && response.status < 300
+  const eligible = !terminalFailure && Boolean(turns) && response.status >= 200 && response.status < 300
     && response.status !== 204 && response.status !== 205 && response.status !== 206
     && Boolean(response.body) && contentType.includes("text/event-stream")
   const old = headers.get("x-magpie-turn-hold")
@@ -279,7 +279,7 @@ export function createLoader({ store, options = {} } = {}) {
           ? { response, limit: null }
           : await probeNonStream(response)
 
-      if (!inspected.limit) return finalizeTurnHold(inspected.response, turnHoldTurns)
+      if (!inspected.limit) return finalizeTurnHold(inspected.response, turnHoldTurns, inspected.terminalFailure === true)
       if (inspected.response?.body) await inspected.response.body.cancel().catch(() => {})
       const kind = inspected.limit
 

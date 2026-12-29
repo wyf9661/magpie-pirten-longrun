@@ -59,6 +59,7 @@ class Scanner {
   ended = false
   limit = null
   errorText = ""
+  terminalFailure = false
 
   push(chunk, final = false) {
     this.text += this.decoder.decode(chunk, { stream: !final })
@@ -76,8 +77,10 @@ class Scanner {
           : typeof error === "string" ? error : info.data
         this.errorText = message.slice(0, 1000)
         this.limit = classifyLimit(message)
+        this.terminalFailure = true
         this.ended = true
       } else if (info.type === "response.completed" || info.type === "response.incomplete" || doneMark) {
+        this.terminalFailure = info.type === "response.incomplete"
         this.ended = true
       } else if (info.type && !["response.created", "response.in_progress", "ping"].includes(info.type)
         && !emptyPrelude(info.type, info.payload)
@@ -149,6 +152,7 @@ export async function inspectStream(response, {
     ? scanner.limit ?? classifyLimit(scanner.errorText)
     : null
   const errorText = retryable ? scanner.errorText : ""
+  const terminalFailure = scanner.terminalFailure
   let index = 0
   const body = new ReadableStream({
     async pull(controller) {
@@ -186,7 +190,7 @@ export async function inspectStream(response, {
       release()
     },
   })
-  return { response: rebuild(response, body), limit: retryable, errorText, started: scanner.started }
+  return { response: rebuild(response, body), limit: retryable, errorText, started: scanner.started, terminalFailure }
 }
 
 function concatChunks(chunks) {
