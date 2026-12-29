@@ -82,7 +82,7 @@ class Scanner {
         }
         this.ended = true
       } else if (info.type === "response.completed" || info.type === "response.incomplete" || doneMark) {
-        this.terminalFailure = info.type === "response.incomplete"
+        this.terminalFailure = this.terminalFailure || info.type === "response.incomplete"
         this.ended = true
       } else if (info.type && !["response.created", "response.in_progress", "ping"].includes(info.type)
         && !emptyPrelude(info.type, info.payload)

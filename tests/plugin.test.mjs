@@ -366,7 +366,7 @@ test("非上限 SSE 失败与 incomplete 终态不申请成员 hold", async () =
       event("response.incomplete", { response: { output: [] } }),
     ]) {
       globalThis.fetch = async () => new Response(
-        event("response.created", { response: { output: [] } }) + terminal,
+        event("response.created", { response: { output: [] } }) + terminal + "data: [DONE]\n\n",
         { status: 200, headers: { "content-type": "text/event-stream" } },
       )
       const response = await send(loader, conversation(2), { "session-id": `non-limit-${terminal.includes("incomplete")}` })
