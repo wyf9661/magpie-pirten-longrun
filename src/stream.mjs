@@ -71,13 +71,15 @@ class Scanner {
       const info = eventInfo(block)
       if (hasOutput(info.payload, info.type)) this.started = true
       const doneMark = info.data.trim() === "[DONE]"
-      if (!this.started && !this.ended && (info.type === "response.failed" || info.type === "error")) {
-        const error = info.payload?.response?.error ?? info.payload?.error ?? info.payload
-        const message = typeof error?.message === "string" ? error.message
-          : typeof error === "string" ? error : info.data
-        this.errorText = message.slice(0, 1000)
-        this.limit = classifyLimit(message)
+      if (!this.ended && (info.type === "response.failed" || info.type === "error")) {
         this.terminalFailure = true
+        if (!this.started) {
+          const error = info.payload?.response?.error ?? info.payload?.error ?? info.payload
+          const message = typeof error?.message === "string" ? error.message
+            : typeof error === "string" ? error : info.data
+          this.errorText = message.slice(0, 1000)
+          this.limit = classifyLimit(message)
+        }
         this.ended = true
       } else if (info.type === "response.completed" || info.type === "response.incomplete" || doneMark) {
         this.terminalFailure = info.type === "response.incomplete"
@@ -108,7 +110,8 @@ export async function inspectStream(response, {
   startupTimeoutMs = STARTUP_TIMEOUT_MS,
 } = {}) {
   const contentType = response.headers.get("content-type") ?? ""
-  if (!peek || !response.body || !contentType.toLowerCase().includes("text/event-stream")) {
+  const mediaType = contentType.split(";", 1)[0].trim().toLowerCase()
+  if (!peek || !response.body || mediaType !== "text/event-stream") {
     return { response, limit: null, errorText: "", started: false }
   }
   const reader = response.body.getReader()

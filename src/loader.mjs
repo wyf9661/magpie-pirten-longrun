@@ -123,10 +123,10 @@ function stripTurnHoldHeader(response) {
 function finalizeTurnHold(response, turns, terminalFailure = false) {
   if (!response) return response
   const headers = new Headers(response.headers)
-  const contentType = (headers.get("content-type") ?? "").toLowerCase()
+  const contentType = (headers.get("content-type") ?? "").split(";", 1)[0].trim().toLowerCase()
   const eligible = !terminalFailure && Boolean(turns) && response.status >= 200 && response.status < 300
     && response.status !== 204 && response.status !== 205 && response.status !== 206
-    && Boolean(response.body) && contentType.includes("text/event-stream")
+    && Boolean(response.body) && contentType === "text/event-stream"
   const old = headers.get("x-magpie-turn-hold")
   if (eligible) headers.set("x-magpie-turn-hold", String(turns))
   else headers.delete("x-magpie-turn-hold")

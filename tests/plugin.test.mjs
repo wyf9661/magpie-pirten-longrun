@@ -374,6 +374,14 @@ test("非上限 SSE 失败与 incomplete 终态不申请成员 hold", async () =
       assert.equal(response.headers.get("x-magpie-turn-hold"), null)
       await response.text()
     }
+    const textProfile = new Response(JSON.stringify({ status: "completed" }), {
+      status: 200,
+      headers: { "content-type": 'application/json; profile="text/event-stream"' },
+    })
+    globalThis.fetch = async () => textProfile.clone()
+    const response = await send(loader, conversation(2), { "session-id": "json-profile" })
+    assert.equal(response.headers.get("x-magpie-turn-hold"), null)
+    await response.text()
   })
 })
 
