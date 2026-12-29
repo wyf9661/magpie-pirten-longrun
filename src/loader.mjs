@@ -14,6 +14,7 @@ const DEFAULT_RETAINED_TURNS = 14
 const DEFAULT_MAX_INPUT_TOKENS = 170_000
 const MAX_CALL_RETRIES = 2
 const MAX_CONTEXT_RETRIES = 2
+const DEFAULT_TURN_HOLD_TURNS = 2
 const BUDGET_TTL_MS = 2 * 60 * 60 * 1000
 const BUDGET_MAX_ENTRIES = 512
 const RESPONSES_PATH = `${new URL(BASE).pathname.replace(/\/+$/, "")}/responses`
@@ -106,6 +107,9 @@ export function createLoader({ store, options = {} } = {}) {
   const retainedTurns = redactOptions.maxRetainedTurns || DEFAULT_RETAINED_TURNS
   const maxInputTokens = Number(options.maxInputTokens) > 0 ? Number(options.maxInputTokens) : DEFAULT_MAX_INPUT_TOKENS
   const streamStartupTimeoutMs = Number(options.streamStartupTimeoutMs) > 0 ? Number(options.streamStartupTimeoutMs) : 1000
+  const turnHoldTurns = Number.isSafeInteger(options.turnHoldTurns)
+    ? Math.max(1, Math.min(8, options.turnHoldTurns))
+    : DEFAULT_TURN_HOLD_TURNS
   const budgets = new Map()
 
   const pruneBudgets = () => {
@@ -239,7 +243,12 @@ export function createLoader({ store, options = {} } = {}) {
           ? { response, limit: null }
           : await probeNonStream(response)
 
-      if (!inspected.limit) return inspected.response
+      if (!inspected.limit) {
+        if (inspected.response && response.ok) {
+          inspected.response.headers.set("x-magpie-turn-hold", String(turnHoldTurns))
+        }
+        return inspected.response
+      }
       if (inspected.response?.body) await inspected.response.body.cancel().catch(() => {})
       const kind = inspected.limit
 

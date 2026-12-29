@@ -65,6 +65,7 @@ SSE 开头等待上限为 1 秒。若上游超过 1 秒仍只停在无输出的�
 
 - 请求只允许发往 `https://free.pirten.com` 同源地址；跨源目标直接拒绝，不携带 API key。
 - 每次实际发送（包括每次重试）前重新读取 `getAuth()` 中的最新 API key，并覆盖为 `Authorization: Bearer …`。
+- 成功的 Responses 回复带有内部 `X-Magpie-Turn-Hold: 2` 提示：Magpie 在 `stays=turn` 下只把当前成员保留到下一次用户轮次，第二轮完成后继续重新选站；它不是 `stays=session`，也不影响失败、慢启动或取消时的释放。
 - 发往上游前删除全部 `x-magpie-*` 内部头、逐跳头，以及 `Cookie`、`Origin`、`Referer`、`Sec-*`、`X-Forwarded-*` 等浏览器来源信息。
 - GPT/Codex 请求使用官方 `codex_cli_rs` UA；输入 UA 合法且版本不低于 `0.178.0` 时保留，否则使用 `codex_cli_rs/0.178.0`。
 - 不接受 `previous_response_id` / `conversation` 续链；插件要求完整 `input` 历史并会移除这两个字段。
